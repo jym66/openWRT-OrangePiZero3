@@ -10,8 +10,13 @@
 - 项目使用 Github Actions 拉取 [Lean](https://github.com/coolsnowwolf/lede) 的 Openwrt 源码仓库进行云编译
 - 固件默认管理地址：`192.168.1.1` 默认用户：`root` 默认密码：`password`
 
+## Orange Pi Zero 3 首次启动
+
+- 首次安装时，用镜像写入工具把文件名以 `xunlong_orangepi-zero3-squashfs-sdcard.img.gz` 结尾的整盘镜像写入 microSD 卡。这个镜像包含 U-Boot、内核和根文件系统。
+- 插卡断电重启后，用网线把电脑直连 Zero 3 的网口，访问 `http://192.168.1.1`。红灯亮或 HDMI 无画面时，可用 3.3 V TTL 调试串口以 `115200 8N1` 查看启动停在哪一步。
+
 ## 固件特色 [![](https://img.shields.io/badge/-本项目固件特色-FFFFFF.svg)](#固件特色-)
-1. 固件每天定时自动编译，以确保获得最新体验
+1. GitHub Actions 每周自动编译。OpenWrt 在北京时间周四 00:00 触发，ImmortalWrt 在周五 00:00 触发。
 2. 集成部分常用有线、无线、3G / 4G 网卡驱动
 
 
@@ -31,7 +36,7 @@
 3. 插件对应名称及功能请参考恩山网友帖子：[Applications 添加插件应用说明](https://www.right.com.cn/forum/thread-3682029-1-1.html)
 4. 如需修改默认 IP、添加或删除插件包以及一些其他设置请在 `diy-script.sh` 文件内修改
 5. 添加或修改 `xx.yml` 文件，最后点击 `Actions` 运行要编译的 `workflow` 即可开始编译
-6. 编译大概需要3-5小时，编译完成后在仓库主页 [Releases](https://github.com/haiibo/OpenWrt/releases) 对应 Tag 标签内下载固件
+6. 编译成功且附件上传完成后，GitHub Actions 会自动发布。可在本仓库的 [Releases](https://github.com/jym66/openWRT-OrangePiZero3/releases) 下载对应固件。
 <details>
 <summary><b>&nbsp;如果你觉得修改 config 文件麻烦，那么你可以点击此处尝试本地提取</b></summary>
 

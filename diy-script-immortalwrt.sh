@@ -5,6 +5,15 @@ set -e
 # This script intentionally does not replace diy-script.sh, so the old LEDE
 # build can still be used from its original workflow.
 
+script_dir=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
+
+# U-Boot 2025.01 can overestimate DRAM on 1.5 GiB Zero 3 boards.
+uboot_dir=package/boot/uboot-sunxi
+if grep -qx 'PKG_VERSION:=2025.01' "$uboot_dir/Makefile"; then
+  install -m 0644 "$script_dir/scripts/uboot-2025.01-sunxi-h616-dram.patch" \
+    "$uboot_dir/patches/999-sunxi-h616-dram.patch"
+fi
+
 # Remove packages that will be replaced by newer external copies.
 rm -rf feeds/luci/themes/luci-theme-argon
 rm -rf feeds/luci/applications/luci-app-argon-config
@@ -29,6 +38,18 @@ git_sparse_clone master https://github.com/vernesong/OpenClash luci-app-openclas
 # Passwall
 git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall-packages package/passwall-packages
 git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall package/passwall-luci
+
+# Xray-core requires Go 1.27, while the 25.12 feed defaults to Go 1.26.
+sed -i -E '/^PKG_BUILD_DEPENDS[[:blank:]]*[:+?]?=/s@([[:blank:]=])golang/host([[:blank:]]|$)@\1golang1.27/host\2@' \
+  package/passwall-packages/xray-core/Makefile
+
+# Apply the Kconfig backport while upstream still generates self-dependencies.
+metadata_patch="$script_dir/scripts/immortalwrt-kconfig-recursive-dependency.patch"
+if git apply --check "$metadata_patch" 2>/dev/null; then
+  git apply "$metadata_patch"
+elif ! git apply --reverse --check "$metadata_patch" 2>/dev/null; then
+  echo "Kconfig backport does not match this source revision" >&2
+fi
 
 # Argon theme
 git clone --depth=1 https://github.com/jerrykuku/luci-theme-argon package/luci-theme-argon

@@ -22,6 +22,8 @@ env:
 
 jobs:
   Build:
+    permissions:
+      contents: write
     runs-on: ubuntu-22.04
 
     steps:
@@ -47,9 +49,14 @@ jobs:
         sudo rm -rf /usr/share/dotnet /etc/apt/sources.list.d /usr/local/lib/android $AGENT_TOOLSDIRECTORY
         sudo -E apt-get -y purge azure-cli ghc* zulu* llvm* firefox google* dotnet* powershell openjdk* mongodb* moby* || true
         sudo -E apt-get -y update
-        sudo -E apt-get -y install $(curl -fsSL is.gd/depends_ubuntu_2204)
-        sudo -E systemctl daemon-reload
         sudo -E apt-get -y autoremove --purge
+        sudo -E apt-get -y install \
+          autoconf automake autopoint bc bison build-essential bzip2 ccache clang cmake cpio \
+          curl file flex gawk gettext git gperf help2man intltool libelf-dev libgmp-dev \
+          libmpc-dev libmpfr-dev libncurses-dev libreadline-dev libssl-dev libtool libtool-bin \
+          llvm ninja-build patch pkg-config python3 python3-dev python3-pyelftools \
+          python3-setuptools rsync swig texinfo unzip wget xsltproc xxd zlib1g-dev zstd
+        sudo -E systemctl daemon-reload
         sudo -E apt-get -y clean
         sudo timedatectl set-timezone "$TZ"
 
@@ -138,6 +145,31 @@ jobs:
         echo "FILE_DATE=$(date +"%Y.%m.%d")" >> $GITHUB_ENV
         echo "RELEASE_TAG=${FIRMWARE_TAG}-$(date +"%Y.%m.%d-%H%M")-${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV
 
+    - name: Verify Zero 3 SD Images
+      if: steps.compile.outputs.status == 'success'
+      run: |
+        cd "$OPENWRT_PATH/bin/targets/sunxi/cortexa53"
+        shopt -s nullglob
+        images=(*-xunlong_orangepi-zero3-*-sdcard.img.gz)
+        if (( ${#images[@]} == 0 )); then
+          echo "No Orange Pi Zero 3 SD card image was built" >&2
+          exit 1
+        fi
+        for image in "${images[@]}"; do
+          gzip -t -- "$image"
+          python3 - "$image" <<'PYTHON'
+        import gzip
+        import sys
+
+        image_name = sys.argv[1]
+        with gzip.open(image_name, "rb") as image:
+            header = image.read(8192 + 12)
+        if header[510:512] != b"\x55\xaa" or header[8196:8204] != b"eGON.BT0":
+            sys.exit(f"{image_name}: missing the MBR or Allwinner SPL header")
+        print(f"{image_name}: gzip, MBR and SPL header verified")
+        PYTHON
+        done
+
     - name: Check Space Usage
       if: (!cancelled())
       run: df -hT
@@ -156,8 +188,9 @@ jobs:
         cat sha256sums
         cp $OPENWRT_PATH/.config build.config
         mkdir -p packages
-        find $OPENWRT_PATH/bin/packages -type f -name '*.ipk' -exec mv -f {} packages/ \; || true
-        if [ "$(find packages -type f -name '*.ipk' | wc -l)" -gt 0 ]; then
+        find "$OPENWRT_PATH/bin/packages" -type f \( -name '*.ipk' -o -name '*.apk' \) \
+          -exec mv -f -t packages/ {} +
+        if [ -n "$(find packages -type f \( -name '*.ipk' -o -name '*.apk' \) -print -quit)" ]; then
           tar -zcf Packages.tar.gz packages
         fi
         rm -rf packages feeds.buildinfo version.buildinfo
@@ -177,7 +210,10 @@ jobs:
       with:
         name: R${{ env.DATE }} for ${{ env.FIRMWARE_TAG }}
         allowUpdates: false
+        artifactErrorsFailBuild: true
+        immutableCreate: true
         tag: ${{ env.RELEASE_TAG }}
+        commit: ${{ github.sha }}
         token: ${{ secrets.GITHUB_TOKEN }}
         artifacts: ${{ env.FIRMWARE_PATH }}/*
         body: |

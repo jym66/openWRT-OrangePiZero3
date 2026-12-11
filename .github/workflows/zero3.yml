@@ -22,6 +22,8 @@ env:
 
 jobs:
   Build:
+    permissions:
+      contents: write
     runs-on: ubuntu-22.04
 
     steps:
@@ -162,8 +164,12 @@ jobs:
         cd $OPENWRT_PATH/bin/targets/*/*
         cat sha256sums
         cp $OPENWRT_PATH/.config build.config
-        mv -f $OPENWRT_PATH/bin/packages/*/*/*.ipk packages
-        tar -zcf Packages.tar.gz packages
+        mkdir -p packages
+        find "$OPENWRT_PATH/bin/packages" -type f \( -name '*.ipk' -o -name '*.apk' \) \
+          -exec mv -f -t packages/ {} +
+        if [ -n "$(find packages -type f \( -name '*.ipk' -o -name '*.apk' \) -print -quit)" ]; then
+          tar -zcf Packages.tar.gz packages
+        fi
         rm -rf packages feeds.buildinfo version.buildinfo
         echo "KERNEL=$(cat *.manifest | grep ^kernel | cut -d- -f2 | tr -d ' ')" >> $GITHUB_ENV
         echo "FIRMWARE_PATH=$PWD" >> $GITHUB_ENV
@@ -181,7 +187,10 @@ jobs:
       with:
         name: R${{ env.DATE }} for ${{ env.FIRMWARE_TAG }}
         allowUpdates: false
+        artifactErrorsFailBuild: true
+        immutableCreate: true
         tag: ${{ env.RELEASE_TAG }}
+        commit: ${{ github.sha }}
         token: ${{ secrets.GITHUB_TOKEN }}
         artifacts: ${{ env.FIRMWARE_PATH }}/*
         body: |
