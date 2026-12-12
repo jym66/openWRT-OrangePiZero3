@@ -3,7 +3,7 @@ https://github.com/openwrt/openwrt/pull/26444
 
 --- a/scripts/package-metadata.pl
 +++ b/scripts/package-metadata.pl
-@@ -170,6 +170,8 @@
+@@ -180,7 +180,9 @@
  		}
  		if ($flags =~ /\+/) {
  			my $vdep = $vpackage{$depend};
@@ -11,8 +11,9 @@ https://github.com/openwrt/openwrt/pull/26444
 +			my $negation;
  			if ($vdep) {
  				my @vdeps;
+
  				foreach my $v (@$vdep) {
-@@ -184,20 +186,30 @@
+@@ -195,22 +197,32 @@
  				$depend = shift @vdeps;
 
  				if (@vdeps > 1) {
@@ -25,6 +26,7 @@ https://github.com/openwrt/openwrt/pull/26444
 +					$negation = '!PACKAGE_'.$vdeps[0];
  				}
  			}
+
  			# Menuconfig will not treat 'select FOO' as a real dependency
  			# thus if FOO depends on other config options, these dependencies
  			# will not be checked. To fix this, we simply emit all of FOO's
@@ -38,6 +40,7 @@ https://github.com/openwrt/openwrt/pull/26444
 
  			$m = "select";
  			next if $only_dep;
+
  			$flags =~ /@/ or $depend = "PACKAGE_$depend";
 +
 +			# The rank comparison only applies to the select condition.

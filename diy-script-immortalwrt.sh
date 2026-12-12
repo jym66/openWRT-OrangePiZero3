@@ -7,13 +7,6 @@ set -e
 
 script_dir=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 
-# U-Boot 2025.01 can overestimate DRAM on 1.5 GiB Zero 3 boards.
-uboot_dir=package/boot/uboot-sunxi
-if grep -qx 'PKG_VERSION:=2025.01' "$uboot_dir/Makefile"; then
-  install -m 0644 "$script_dir/scripts/uboot-2025.01-sunxi-h616-dram.patch" \
-    "$uboot_dir/patches/999-sunxi-h616-dram.patch"
-fi
-
 # Remove packages that will be replaced by newer external copies.
 rm -rf feeds/luci/themes/luci-theme-argon
 rm -rf feeds/luci/applications/luci-app-argon-config
